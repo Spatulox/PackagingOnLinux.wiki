@@ -48,11 +48,11 @@ Don't run the built AppImages in tests: desktop integration daemons (AppImageLau
 
 ## Adding a format
 
-1. Create `packagingonlinux/linux/<format>.py` (or `windows/`) with a `Backend` subclass: `name`, `label`, `platform`, `required_tools`, `install_hint`, `apt_packages`, and `build(ctx)`.
+1. Create `packagingonlinux/linux/<format>.py` (or `windows/`) with a `Backend` subclass: `name`, `label`, `platform`, `required_tools`, `install_hint`, `apt_packages`, `dnf_packages`, and `build(ctx)`.
 2. Add it to `BACKENDS` in `core.py`. It then shows up in the CLI, `doctor`, the GUI and the CI workflow.
 3. If it has options, add a section to `config.py` (`OPTION_SECTIONS`), keep it in the GUI's `AppForm.to_spec`, and document it in `docs/man/packaging.toml.5`.
 4. Regenerate the CLI man page: `python3 tools/gen_man.py`.
-5. Add tests. `tests/test_ci.py` fails if `apt_packages` is missing; `tests/test_man.py` fails if the man pages are out of date.
+5. Add tests. `tests/test_ci.py` fails if `apt_packages` / `dnf_packages` are missing; `tests/test_man.py` fails if the man pages are out of date.
 
 ## Documentation
 

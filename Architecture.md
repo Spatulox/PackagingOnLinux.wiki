@@ -78,7 +78,7 @@ A backend subclasses `backend.Backend`:
 | `platform` | `linux` or `windows`: picks the target and the staging tree |
 | `required_tools` | executables it needs; drives `doctor` and the greyed-out GUI check boxes |
 | `install_hint` | command that installs them |
-| `apt_packages` | Ubuntu packages the CI workflow installs for it |
+| `apt_packages`, `dnf_packages` | Ubuntu and Fedora packages the CI workflow installs for it |
 | `build(ctx)` | copies `ctx.stage` (never modifies it in place), writes packages to `ctx.outdir`, returns their paths |
 
 Registering it in `BACKENDS` in `core.py` makes it appear automatically in the CLI, the GUI, `doctor`, the man page and the CI workflow. See [Contributing → Adding a format](Contributing#adding-a-format).
