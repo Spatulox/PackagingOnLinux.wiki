@@ -10,12 +10,13 @@ jobs:
     uses: Spatulox/PackagingOnLinux/.github/workflows/package.yml@v0
     with:
       version: 1.2.0
+      dockerfile: .github/build.Dockerfile   # the toolchain of your build command (optional)
 ```
 
-That's all. The workflow:
+The workflow:
 
 1. reads your `packaging.toml` and splits the formats into jobs;
-2. **`packages` job** (one Ubuntu runner): installs the Ubuntu packages the formats need (`dpkg-dev`, `rpm`, `squashfs-tools`, `flatpak-builder`, `nsis`…), runs your `[linux]` / `[windows]` build commands **once**, then builds every format but snap (rpm with Ubuntu's `rpmbuild`);
+2. **`packages` job**: installs Python and the packaging tools of the formats (`dpkg-dev`, `rpm`, `squashfs-tools`, `flatpak-builder`, `nsis`…), runs your `[linux]` / `[windows]` build commands **once**, then builds every format but snap. It runs in your [build image](#the-build-image) when you give one, otherwise directly on the Ubuntu runner;
 3. **`snap` job** (only if `snap` is requested): builds the snap as root on the Ubuntu release of `[snap] base` (`ubuntu-24.04` for `core24`) with `SNAPCRAFT_BUILD_ENVIRONMENT=host`;
 4. uploads the packages as artifacts: `release-packages`, and `release-packages-snap`.
 
@@ -27,33 +28,71 @@ That's all. The workflow:
 | `formats` | `[output] formats` | Comma-separated formats to build. |
 | `version` | `[app] version` | Version of the packages, replacing `[app] version` (e.g. from a tag). |
 | `artifact-name` | `release-packages` | Name of the uploaded artifact; the snap goes in `<name>-snap`. |
+| `dockerfile` | none | Dockerfile of the build environment, in the repository (built with the repository root as context, cached between runs). |
+| `image` | none | Public image of the build environment instead, e.g. `ubuntu:26.04`, `fedora:latest`. Set `dockerfile` or `image`, not both. |
 | `download` | none | Artifacts of earlier jobs to download before building (name or glob). A `.tar` at their top is extracted, since artifacts lose the executable bit. |
 | `download-path` | `.` | Where to download them, relative to the repository. |
-| `runs-on` | `ubuntu-24.04` | Runner of the `packages` job, e.g. `ubuntu-22.04` for an older glibc. |
+| `runs-on` | `ubuntu-24.04` | Runner of the `packages` job, e.g. `ubuntu-24.04-arm` for arm64 packages. |
 | `packagingonlinux-ref` | `v0` | PackagingOnLinux version (git ref) to build with. |
 
 Output: `version`, the version of the built packages.
 
 `@v0` follows the latest stable 0.x release of PackagingOnLinux. Pin a tag (`@v0.4.0`) or a commit for fully reproducible builds.
 
-### Your build command in CI
+### The build image
 
-The `[linux]` command runs on the Ubuntu runner, so it must find its toolchain there. Either use a toolchain preinstalled on GitHub's images (Go, Node, Rust, Python, Java, .NET are), or install what's missing in a script the command calls:
+Whatever its language, your build command needs a toolchain: compilers, SDKs, `-dev` libraries. Describe it once in a **build image**, and the whole build runs in it:
+
+- `dockerfile`: a Dockerfile in your repository, built by the workflow (with buildx, cached between runs);
+- `image`: a public image, when it already has everything (`fedora:latest`, `golang:1.24`…).
+
+The workflow adds a layer on top of it that installs Python ≥ 3.11 and the packaging tools with `apt-get` or `dnf`, so **the image must be based on Debian, Ubuntu, Fedora or RHEL**. Then it runs `packagingonlinux build` in a container (privileged, for flatpak-builder's sandbox) with your workspace mounted.
+
+Example for a Wails app, `.github/build.Dockerfile`:
+
+```dockerfile
+FROM ubuntu:24.04
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      golang-go nodejs npm build-essential pkg-config libgtk-3-dev libwebkit2gtk-4.1-dev
+RUN GOBIN=/usr/local/bin go install github.com/wailsapp/wails/v2/cmd/wails@v2.10.1
+```
 
 ```toml
 [linux]
-command = "./scripts/build-linux.sh"
+command = "wails build -ldflags \"-X main.version=$APP_VERSION\""
+binary = "build/bin/MyApp"
 ```
 
-```bash
-#!/bin/sh
-set -e
-if [ -n "$CI" ]; then sudo apt-get update && sudo apt-get install -y libgtk-3-dev; fi
-go install github.com/wailsapp/wails/v2/cmd/wails@latest
-"$(go env GOPATH)/bin/wails" build -ldflags "-X main.version=$APP_VERSION"
+The image's distribution matters beyond the toolchain:
+
+- **Dependencies**: the deb dependencies detected by `dpkg-shlibdeps` are the library packages of that distribution, and rpm's macros (such as `%{dist}` in the release) come from it. Build the rpm in a Fedora image (`image: fedora:latest`) to get a Fedora-native rpm.
+- **glibc**: a binary built on Ubuntu 24.04 needs glibc ≥ 2.39. To support older distributions, base the image on an older release.
+
+**Without a build image**, everything runs on the Ubuntu runner itself, with rpm built by Ubuntu's `rpmbuild`. That's enough for an app that needs nothing more than the runner's preinstalled toolchains (Go, Node, Rust, Python, Java, .NET), or that is already built by an earlier job and [downloaded](#windows-executable-built-on-windows).
+
+**The snap** can't use a build image (snapcraft doesn't run in Docker): requesting `snap` together with `dockerfile` or `image` is an error. Build it in a separate call without a build image, with `formats: snap`.
+
+### One package per distribution or architecture
+
+Call the workflow from a matrix, with a distinct `artifact-name` per call:
+
+```yaml
+jobs:
+  debs:
+    strategy:
+      matrix:
+        ubuntu: ["24.04", "26.04"]
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    uses: Spatulox/PackagingOnLinux/.github/workflows/package.yml@v0
+    with:
+      version: ${{ inputs.debversion }}+ubuntu${{ matrix.ubuntu }}
+      image: ubuntu:${{ matrix.ubuntu }}
+      runs-on: ${{ matrix.runner }}
+      formats: deb
+      artifact-name: release-deb-${{ matrix.ubuntu }}-${{ matrix.runner }}
 ```
 
-> **Binary compatibility.** A binary built on Ubuntu 24.04 needs glibc ≥ 2.39. To support older distributions, build on an older runner with `runs-on: ubuntu-22.04`.
+With a Dockerfile, take the release as an argument (`ARG UBUNTU=24.04` then `FROM ubuntu:${UBUNTU}`).
 
 ## Releases with release-kit
 
@@ -76,11 +115,12 @@ jobs:
     uses: Spatulox/PackagingOnLinux/.github/workflows/package.yml@v0
     with:
       version: ${{ inputs.debversion }}
+      dockerfile: .github/build.Dockerfile   # or image: ubuntu:24.04
 ```
 
 release-kit decodes the tag into a package version: `v1.2.0_beta` → `1.2.0~beta`, `v1.2.0_rc` → `1.2.0~rc`, `v1.2.0` or `v1.2.0_release` → `1.2.0`. The `~` makes pre-releases sort before the final release in dpkg and rpm. `packaging.toml` doesn't need to be edited for a release.
 
-A complete commented example is [`ci/github/example-build.yml`](https://github.com/Spatulox/PackagingOnLinux/blob/main/ci/github/example-build.yml). PackagingOnLinux releases itself this way: see its [`release.yml`](https://github.com/Spatulox/PackagingOnLinux/blob/main/.github/workflows/release.yml) and [`build.yml`](https://github.com/Spatulox/PackagingOnLinux/blob/main/.github/workflows/build.yml).
+A complete commented example is [`ci/github/example-build.yml`](https://github.com/Spatulox/PackagingOnLinux/blob/main/ci/github/example-build.yml). PackagingOnLinux releases itself this way: see its [`release.yml`](https://github.com/Spatulox/PackagingOnLinux/blob/main/.github/workflows/release.yml) and [`build.yml`](https://github.com/Spatulox/PackagingOnLinux/blob/main/.github/workflows/build.yml), which calls `package.yml` several times: deb, tar.gz and the Windows formats on the runner, the rpm in `fedora:latest`, and the AppImage, Flatpak and Snap from a PyInstaller bundle.
 
 ## Windows executable built on Windows
 
@@ -103,6 +143,7 @@ jobs:
     uses: Spatulox/PackagingOnLinux/.github/workflows/package.yml@v0
     with:
       version: ${{ inputs.debversion }}
+      dockerfile: .github/build.Dockerfile
       download: windows-app
       download-path: build/windows
 ```

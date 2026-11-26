@@ -57,7 +57,7 @@ deb = ["libwebkit2gtk-4.1-0", "libgtk-3-0"]
 rpm = ["webkit2gtk4.1", "gtk3"]
 ```
 
-`wails` is often in `~/go/bin`: the GUI loads your shell's `PATH` when started from the menu (see [Graphical Interface](Graphical-Interface#build-tools-and-your-shell-path)). The Linux binary links to WebKitGTK, which the AppImage does not bundle.
+`wails` is often in `~/go/bin`: the GUI loads your shell's `PATH` when started from the menu (see [Graphical Interface](Graphical-Interface#build-tools-and-your-shell-path)). In CI, install the toolchain in a [build image](Continuous-Integration#the-build-image). The Linux binary links to WebKitGTK, which the AppImage does not bundle.
 
 ## Electron
 

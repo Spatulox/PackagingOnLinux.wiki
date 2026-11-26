@@ -59,7 +59,8 @@ packagingonlinux/
     release.py            release-type dialog (version bump)
     recent.py             recently opened files
     worker.py             QThread running core.build
-ci/github/                plan.py and the composite setup action of package.yml
+ci/github/                plan.py (splits formats into jobs), install-tools.sh (apt-get / dnf),
+                          and the composite setup action of package.yml
 selfpack/                 files PackagingOnLinux needs to package itself (never imported)
 docs/man/                 packagingonlinux.1 (generated) and packaging.toml.5 (hand-written)
 tests/                    pytest + pytest-qt

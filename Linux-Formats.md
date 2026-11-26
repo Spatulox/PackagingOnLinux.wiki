@@ -30,7 +30,7 @@ All Linux formats are built from the same **staging tree**: the FHS layout an in
 - Built in a temporary `_topdir`, never in `~/rpmbuild`, without root.
 - **Dependencies:** rpmbuild's AutoReq detects the shared libraries; add others in `[deps] rpm`. Weak dependencies go in `rpm_recommends` / `rpm_suggests`; alternatives are rich dependencies, `(a or b)` (writing `a | b` is rejected).
 - Files under `/etc` are marked `%config(noreplace)`.
-- You can build rpms from Debian/Ubuntu with Ubuntu's `rpm` package (that's what the [CI workflow](Continuous-Integration) does), or in a container:
+- You can build rpms from Debian/Ubuntu with Ubuntu's `rpm` package (the [CI workflow](Continuous-Integration) does it when it runs without a build image), but rpm's macros (such as `%{dist}` in the release) then come from Ubuntu. For a Fedora-native rpm, build it on Fedora: in CI with `image: fedora:latest`, locally in a container:
   ```bash
   docker run --rm -v "$PWD":/src:ro fedora:latest sh -c 'dnf -y install rpm-build python3 && ...'
   ```

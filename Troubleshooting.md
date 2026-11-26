@@ -59,7 +59,7 @@ Install with `sudo apt install ./myapp_1.0.0_amd64.deb`, which resolves them; `d
 
 ### The binary fails on an older distribution: `GLIBC_2.39 not found`
 
-The binary was built against a newer glibc than the target system has. Build on an older distribution (in CI: `runs-on: ubuntu-22.04`), or link statically. This applies to deb, rpm, tar.gz and AppImage alike, since none of them bundles glibc.
+The binary was built against a newer glibc than the target system has. Build on an older distribution (in CI: a [build image](Continuous-Integration#the-build-image) based on an older release), or link statically. This applies to deb, rpm, tar.gz and AppImage alike, since none of them bundles glibc.
 
 ## AppImage
 
@@ -104,6 +104,24 @@ Add the interface to `[snap] plugs`, or use `confinement = "classic"` if the app
 ### Windows warns "Windows protected your PC"
 
 SmartScreen warns about unsigned installers. Click « More info » → « Run anyway ». Code signing is not supported yet.
+
+## CI (GitHub Actions)
+
+### `the snap format can't be built with a build image (dockerfile or image input)`
+
+snapcraft doesn't run in Docker. Build the snap in a separate call of `package.yml` without `dockerfile` or `image`, with `formats: snap`, and remove `snap` from the call that uses the build image.
+
+### `the build image needs apt-get (Debian, Ubuntu) or dnf (Fedora, RHEL)`
+
+The workflow installs Python and the packaging tools in your build image with `apt-get` or `dnf`. Base the Dockerfile on Debian, Ubuntu, Fedora or RHEL (not Alpine or Arch).
+
+### `PackagingOnLinux needs Python >= 3.11, the build image has …`
+
+The build image's distribution is too old for PackagingOnLinux (e.g. Debian 11, Ubuntu 22.04). Use a newer base, or build an older-glibc binary in an earlier job and [download it](Continuous-Integration#windows-executable-built-on-windows).
+
+### `command failed (exit 127)` in CI only
+
+The build command's toolchain isn't on the runner. Install it in a [build image](Continuous-Integration#the-build-image).
 
 ## Still stuck?
 
