@@ -1,0 +1,1 @@
+[Repository](https://github.com/Spatulox/PackagingOnLinux) · [Releases](https://github.com/Spatulox/PackagingOnLinux/releases) · [Issues](https://github.com/Spatulox/PackagingOnLinux/issues) · GPL-3.0
